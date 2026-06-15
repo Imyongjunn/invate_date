@@ -232,81 +232,103 @@
   }
   resize();
   window.addEventListener('resize', () => { resize(); clampInside(); });
+  window.addEventListener('orientationchange', clampInside);
+  // safety net: after every move settles, and on any viewport change, pull it back in
+  reject.addEventListener('transitionend', clampInside);
+  if (window.visualViewport){
+    window.visualViewport.addEventListener('resize', clampInside);
+    window.visualViewport.addEventListener('scroll', clampInside);
+  }
 
   /* ---------- runaway reject button ---------- */
   let escapes = 0;            // how many times it has run away
   let locked = false;         // true while it is popping away
   let rejectGone = false;     // true once it has fully disappeared
   const supportsPointer = 'PointerEvent' in window;
-  let boxW = 0, boxH = 0;     // frozen layout size of the button
-  // move about one button-length away from the cursor
-  function standoff(){ return Math.round((boxW || 120) * 1.25); } // ≈ one button width
-  function safeR(){ return standoff() - 30; }  // react a touch early so it stays smooth
-  const MARGIN = 16;      // base edge gap; widened to ~1/3 of the button at runtime
-  const VANISH_AT = 5; // run away this many times, then pop
+  let boxW = 0, boxH = 0;     // size captured when it first goes free-floating
+  const MARGIN = 16;          // base edge gap; widened to ~1/3 of the button at runtime
+  const VANISH_AT = 5;        // run away this many times, then pop
 
-  // never let even ~1/3 of the button reach a wall
-  function edgeGap(){ return Math.max(MARGIN, Math.round(boxW / 3)); }
+  // --- always measure live, so a stale cache can never push it off-screen ---
+  function vpW(){ return window.innerWidth  || document.documentElement.clientWidth; }
+  function vpH(){ return window.innerHeight || document.documentElement.clientHeight; }
+  function bW(){ return reject.offsetWidth  || boxW || 120; }
+  function bH(){ return reject.offsetHeight || boxH || 48; }
+  function edgeGap(){ return Math.max(MARGIN, Math.round(bW() / 3)); } // keep ~1/3 off the walls
+  function standoff(){ return Math.round(bW() * 1.25); } // ~ one button-length
+  function safeR(){ return standoff() - 30; }
 
-  function clampInside(){
-    if (!reject.classList.contains('loose')) return;
+  // the ONLY function that writes a position — always hard-clamped on-screen
+  function place(x, y){
     const g = edgeGap();
-    const maxX = Math.max(g, W - boxW - g);
-    const maxY = Math.max(g, H - boxH - g);
-    const x = Math.min(Math.max(parseFloat(reject.style.left) || 0, g), maxX);
-    const y = Math.min(Math.max(parseFloat(reject.style.top) || 0, g), maxY);
+    const maxX = Math.max(g, vpW() - bW() - g);
+    const maxY = Math.max(g, vpH() - bH() - g);
+    x = Math.min(Math.max(x, g), maxX);
+    y = Math.min(Math.max(y, g), maxY);
     reject.style.left = x + 'px';
     reject.style.top = y + 'px';
   }
 
-  // make sure it's a free-floating element pinned to its current spot
+  function clampInside(){
+    if (!reject.classList.contains('loose')) return;
+    place(parseFloat(reject.style.left) || 0, parseFloat(reject.style.top) || 0);
+  }
+
+  // make it a free-floating element pinned to its current spot
   function ensureLoose(){
     if (reject.classList.contains('loose')) return;
-    const r = reject.getBoundingClientRect();
-    boxW = r.width; boxH = r.height;
-    reject.style.width = boxW + 'px';
+    const r = reject.getBoundingClientRect();   // current spot in viewport coords
+    boxW = reject.offsetWidth;                   // layout size, unaffected by transforms
+    boxH = reject.offsetHeight;
+    reject.style.width = boxW + 'px';            // lock the size so it can't grow later
+    reject.style.height = boxH + 'px';
     reject.classList.add('loose');
-    reject.style.transition = 'none';     // pin without animating
+    // CRITICAL: move it out of .card. The card has backdrop-filter (and a
+    // transform while its intro animation runs); any of those make a child's
+    // position:fixed resolve against the card box instead of the viewport — that
+    // is what threw the button off-screen. As a direct child of <body> (which has
+    // no transform/filter) fixed positioning is viewport-relative, so clamping works.
+    document.body.appendChild(reject);
+    reject.style.transition = 'none';            // pin without animating
     reject.style.left = r.left + 'px';
     reject.style.top = r.top + 'px';
     void reject.offsetWidth;
-    reject.style.transition = '';          // restore the short glide
+    reject.style.transition = '';                 // restore the short glide
+    clampInside();                                // ensure the pin point is already valid
   }
 
-  // slip about one button-length away from the cursor. if that would head
-  // into a wall, run toward the screen center instead.
+  // slip ~one button-length away from the cursor; if that heads into a wall,
+  // aim for the screen center instead. place() guarantees it stays on-screen.
   function fleeFrom(cursorX, cursorY){
     ensureLoose();
-    const g = edgeGap();
     const keep = standoff();
-    const maxX = Math.max(g, W - boxW - g);
-    const maxY = Math.max(g, H - boxH - g);
-    const curCx = (parseFloat(reject.style.left) || 0) + boxW/2;
-    const curCy = (parseFloat(reject.style.top) || 0) + boxH/2;
+    const g = edgeGap();
+    const maxX = Math.max(g, vpW() - bW() - g);
+    const maxY = Math.max(g, vpH() - bH() - g);
 
-    // direction straight away from the cursor
+    const curCx = (parseFloat(reject.style.left) || 0) + bW()/2;
+    const curCy = (parseFloat(reject.style.top)  || 0) + bH()/2;
+
+    // direction straight away from the cursor (random if it sits right on it)
     let ax = curCx - cursorX, ay = curCy - cursorY;
-    const am = Math.hypot(ax, ay) || 1; ax /= am; ay /= am;
+    let am = Math.hypot(ax, ay);
+    if (am < 1){ const a = Math.random() * Math.PI * 2; ax = Math.cos(a); ay = Math.sin(a); am = 1; }
+    ax /= am; ay /= am;
 
-    let nx = cursorX + ax * keep - boxW/2;
-    let ny = cursorY + ay * keep - boxH/2;
+    let nx = cursorX + ax * keep - bW()/2;
+    let ny = cursorY + ay * keep - bH()/2;
 
-    const onScreen = nx >= g && nx <= maxX && ny >= g && ny <= maxY;
-    if (!onScreen){
-      // heading toward a wall -> aim for the middle of the screen
-      let tx = (W / 2) - cursorX, ty = (H / 2) - cursorY;
+    // would land in/over a wall -> head toward the middle of the screen
+    if (nx < g || nx > maxX || ny < g || ny > maxY){
+      let tx = vpW()/2 - cursorX, ty = vpH()/2 - cursorY;
       let tm = Math.hypot(tx, ty);
       if (tm < 1){ tx = ax; ty = ay; tm = 1; } // cursor dead-center: fall back
       tx /= tm; ty /= tm;
-      nx = cursorX + tx * keep - boxW/2;
-      ny = cursorY + ty * keep - boxH/2;
+      nx = cursorX + tx * keep - bW()/2;
+      ny = cursorY + ty * keep - bH()/2;
     }
 
-    // never enter the wall gap
-    nx = Math.min(Math.max(nx, g), maxX);
-    ny = Math.min(Math.max(ny, g), maxY);
-    reject.style.left = nx + 'px';
-    reject.style.top = ny + 'px';
+    place(nx, ny);   // final hard clamp — it can never leave the screen
   }
 
   // count a "run away"; after VANISH_AT runs it pops. Throttled so a single
@@ -338,7 +360,7 @@
     el.textContent = WHISPERS[(Math.random() * WHISPERS.length) | 0];
     const left = parseFloat(reject.style.left) || 0;
     const top = parseFloat(reject.style.top) || 0;
-    el.style.left = (left + boxW / 2) + 'px';
+    el.style.left = (left + bW() / 2) + 'px';
     el.style.top = Math.max(14, top - 15) + 'px';
     el.style.opacity = '1';
     clearTimeout(whisperTimer);
