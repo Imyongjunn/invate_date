@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>데이트 신청이 도착했습니다</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#f6f3ec;
+    --rose:#e79ab0;
+    --rose-deep:#cf7d97;
+    --gold:#e7c682;
+    --gold-soft:#f2dca8;
+    --bg-0:#070a14;
+    --bg-1:#0f1730;
+    --bg-2:#1d294c;
+    --serif:'Gowun Batang', serif;
+    --sans:'Gowun Dodum', system-ui, sans-serif;
+  }
+
+  *{ box-sizing:border-box; margin:0; padding:0; }
+
+  html,body{ height:100%; }
+
+  body{
+    font-family:var(--sans);
+    color:var(--ink);
+    background:
+      radial-gradient(130% 100% at 50% -15%, var(--bg-2) 0%, var(--bg-1) 48%, var(--bg-0) 100%);
+    min-height:100dvh;
+    overflow:hidden;
+    display:grid;
+    place-items:center;
+    -webkit-tap-highlight-color:transparent;
+    user-select:none;
+  }
+
+  /* soft floating glow + gentle vignette for depth */
+  body::before{
+    content:"";
+    position:fixed; inset:0;
+    background:
+      radial-gradient(50% 40% at 50% 8%, rgba(231,198,130,.16), transparent 72%),
+      radial-gradient(45% 35% at 22% 78%, rgba(231,154,176,.12), transparent 70%),
+      radial-gradient(120% 120% at 50% 50%, transparent 55%, rgba(0,0,0,.45) 100%);
+    pointer-events:none;
+  }
+
+  .stage{ position:relative; z-index:2; padding:24px; width:100%; display:grid; place-items:center; }
+
+  .card{
+    position:relative;
+    width:min(92vw, 440px);
+    padding:44px 34px 38px;
+    text-align:center;
+    background:linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,.04));
+    border:1px solid rgba(255,255,255,.16);
+    border-radius:28px;
+    box-shadow:0 30px 80px rgba(20,4,24,.55), inset 0 1px 0 rgba(255,255,255,.2);
+    backdrop-filter:blur(10px);
+    -webkit-backdrop-filter:blur(10px);
+    animation:cardIn .7s cubic-bezier(.2,.8,.2,1) both;
+  }
+
+  @keyframes cardIn{
+    from{ opacity:0; transform:translateY(18px) scale(.96); }
+    to{ opacity:1; transform:none; }
+  }
+
+  .kicker{
+    display:inline-block;
+    font-size:.72rem;
+    letter-spacing:.28em;
+    text-transform:uppercase;
+    color:var(--gold);
+    border:1px solid rgba(255,212,121,.4);
+    border-radius:999px;
+    padding:6px 14px 5px;
+    margin-bottom:22px;
+    animation:pulseGlow 2.4s ease-in-out infinite;
+  }
+
+  @keyframes pulseGlow{
+    0%,100%{ box-shadow:0 0 0 0 rgba(255,212,121,.0); }
+    50%{ box-shadow:0 0 18px 0 rgba(255,212,121,.35); }
+  }
+
+  .seal{ font-size:3rem; line-height:1; margin-bottom:14px; display:block; animation:beat 1.6s ease-in-out infinite; }
+  @keyframes beat{ 0%,100%{ transform:scale(1);} 14%{ transform:scale(1.18);} 28%{ transform:scale(1);} 42%{ transform:scale(1.12);} }
+
+  h1{
+    font-family:var(--serif);
+    font-weight:700;
+    font-size:clamp(1.55rem, 6vw, 2.1rem);
+    line-height:1.35;
+    margin-bottom:12px;
+    text-wrap:balance;
+  }
+
+  .sub{ font-size:.98rem; color:rgba(255,244,246,.78); line-height:1.6; margin-bottom:30px; }
+
+  .btns{ display:flex; gap:14px; justify-content:center; align-items:center; }
+
+  .btn{
+    font-family:var(--sans);
+    font-size:1.05rem;
+    padding:15px 30px;
+    border-radius:16px;
+    border:none;
+    cursor:pointer;
+    transition:transform .15s ease, box-shadow .2s ease, filter .2s ease;
+  }
+  .btn:active{ transform:translateY(1px) scale(.98); }
+
+  .btn-accept{
+    color:#5a0f28;
+    background:linear-gradient(180deg, #fff0c2, var(--gold));
+    box-shadow:0 12px 26px rgba(255,212,121,.35), inset 0 1px 0 rgba(255,255,255,.6);
+    font-weight:700;
+  }
+  .btn-accept:hover{ filter:brightness(1.05); box-shadow:0 16px 34px rgba(255,212,121,.5); }
+
+  .btn-reject{
+    color:var(--ink);
+    background:linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,.07));
+    border:1px solid rgba(255,255,255,.22);
+    will-change:left, top, transform;
+  }
+
+  /* once it starts dodging it becomes a free-floating element */
+  .btn-reject.loose{
+    position:fixed; z-index:50; margin:0;
+    transition:
+      left  .14s ease-out,
+      top   .14s ease-out;
+  }
+
+  /* success overlay */
+  .success{
+    position:fixed; inset:0; z-index:40;
+    display:none;
+    place-items:center;
+    text-align:center;
+    padding:24px;
+    background:radial-gradient(80% 60% at 50% 40%, rgba(29,41,76,.66), rgba(7,10,20,.92));
+    backdrop-filter:blur(4px);
+    -webkit-backdrop-filter:blur(4px);
+  }
+  .success.show{ display:grid; animation:fade .5s ease both; }
+  @keyframes fade{ from{opacity:0} to{opacity:1} }
+
+  .success-inner{ animation:popIn .6s cubic-bezier(.2,.9,.2,1.2) both; }
+  @keyframes popIn{ from{ opacity:0; transform:scale(.6) translateY(20px);} to{opacity:1; transform:none;} }
+
+  .success .big-seal{ font-size:4.5rem; display:block; margin-bottom:10px; animation:beat 1.4s ease-in-out infinite; }
+  .success h2{
+    font-family:var(--serif); font-weight:700;
+    font-size:clamp(1.7rem, 7vw, 2.6rem);
+    line-height:1.3; margin-bottom:14px;
+    text-shadow:0 6px 30px rgba(255,93,143,.5);
+  }
+  .success p{ color:rgba(255,244,246,.85); font-size:1.05rem; line-height:1.6; max-width:340px; margin:0 auto; }
+
+  canvas#fx{ position:fixed; inset:0; z-index:30; pointer-events:none; }
+
+  #whisper{
+    position:fixed; z-index:60;
+    transform:translate(-50%, -100%);
+    font-family:var(--serif);
+    font-size:11px;
+    font-style:italic;
+    letter-spacing:.02em;
+    color:rgba(246,243,236,.5);
+    text-shadow:0 1px 6px rgba(0,0,0,.5);
+    white-space:nowrap;
+    pointer-events:none;
+    opacity:0;
+    transition:opacity .3s ease;
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    .card,.kicker,.seal,.success-inner,.success .big-seal{ animation:none; }
+  }
+</style>
+</head>
+<body>
+  <div class="stage">
+    <div class="card" id="card">
+      <span class="kicker">긴급 ♥ 알림</span>
+      <span class="seal">💌</span>
+      <h1>저와 데이트 하시겠습니까?</h1>
+      <p class="sub">아주 진지하게 보내는 신청입니다.<br>두 버튼 중 하나를 눌러주세요.</p>
+      <div class="btns">
+        <button class="btn btn-accept" id="accept">수락</button>
+        <button class="btn btn-reject" id="reject">거절</button>
+      </div>
+    </div>
+  </div>
+
+  <canvas id="fx"></canvas>
+
+  <div id="whisper" aria-hidden="true"></div>
+
+  <div class="success" id="success" role="dialog" aria-live="polite" aria-modal="true">
+    <div class="success-inner">
+      <span class="big-seal">💖</span>
+      <h2>데이트 신청을 수락하였습니다!</h2>
+      <p>현명한 선택이에요. 곧 만나요 😊</p>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const reject = document.getElementById('reject');
+  const accept = document.getElementById('accept');
+  const success = document.getElementById('success');
+  const canvas = document.getElementById('fx');
+  const ctx = canvas.getContext('2d');
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ---------- canvas sizing ---------- */
+  let W, H, DPR;
+  function resize(){
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = W * DPR; canvas.height = H * DPR;
+    canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  resize();
+  window.addEventListener('resize', () => { resize(); clampInside(); });
+
+  /* ---------- runaway reject button ---------- */
+  let escapes = 0;            // how many times it has run away
+  let locked = false;         // true while it is popping away
+  let rejectGone = false;     // true once it has fully disappeared
+  const supportsPointer = 'PointerEvent' in window;
+  let boxW = 0, boxH = 0;     // frozen layout size of the button
+  // move about one button-length away from the cursor
+  function standoff(){ return Math.round((boxW || 120) * 1.25); } // ≈ one button width
+  function safeR(){ return standoff() - 30; }  // react a touch early so it stays smooth
+  const MARGIN = 16;      // base edge gap; widened to ~1/3 of the button at runtime
+  const VANISH_AT = 5; // run away this many times, then pop
+
+  // never let even ~1/3 of the button reach a wall
+  function edgeGap(){ return Math.max(MARGIN, Math.round(boxW / 3)); }
+
+  function clampInside(){
+    if (!reject.classList.contains('loose')) return;
+    const g = edgeGap();
+    const maxX = Math.max(g, W - boxW - g);
+    const maxY = Math.max(g, H - boxH - g);
+    const x = Math.min(Math.max(parseFloat(reject.style.left) || 0, g), maxX);
+    const y = Math.min(Math.max(parseFloat(reject.style.top) || 0, g), maxY);
+    reject.style.left = x + 'px';
+    reject.style.top = y + 'px';
+  }
+
+  // make sure it's a free-floating element pinned to its current spot
+  function ensureLoose(){
+    if (reject.classList.contains('loose')) return;
+    const r = reject.getBoundingClientRect();
+    boxW = r.width; boxH = r.height;
+    reject.style.width = boxW + 'px';
+    reject.classList.add('loose');
+    reject.style.transition = 'none';     // pin without animating
+    reject.style.left = r.left + 'px';
+    reject.style.top = r.top + 'px';
+    void reject.offsetWidth;
+    reject.style.transition = '';          // restore the short glide
+  }
+
+  // slip about one button-length away from the cursor. if that would head
+  // into a wall, run toward the screen center instead.
+  function fleeFrom(cursorX, cursorY){
+    ensureLoose();
+    const g = edgeGap();
+    const keep = standoff();
+    const maxX = Math.max(g, W - boxW - g);
+    const maxY = Math.max(g, H - boxH - g);
+    const curCx = (parseFloat(reject.style.left) || 0) + boxW/2;
+    const curCy = (parseFloat(reject.style.top) || 0) + boxH/2;
+
+    // direction straight away from the cursor
+    let ax = curCx - cursorX, ay = curCy - cursorY;
+    const am = Math.hypot(ax, ay) || 1; ax /= am; ay /= am;
+
+    let nx = cursorX + ax * keep - boxW/2;
+    let ny = cursorY + ay * keep - boxH/2;
+
+    const onScreen = nx >= g && nx <= maxX && ny >= g && ny <= maxY;
+    if (!onScreen){
+      // heading toward a wall -> aim for the middle of the screen
+      let tx = (W / 2) - cursorX, ty = (H / 2) - cursorY;
+      let tm = Math.hypot(tx, ty);
+      if (tm < 1){ tx = ax; ty = ay; tm = 1; } // cursor dead-center: fall back
+      tx /= tm; ty /= tm;
+      nx = cursorX + tx * keep - boxW/2;
+      ny = cursorY + ty * keep - boxH/2;
+    }
+
+    // never enter the wall gap
+    nx = Math.min(Math.max(nx, g), maxX);
+    ny = Math.min(Math.max(ny, g), maxY);
+    reject.style.left = nx + 'px';
+    reject.style.top = ny + 'px';
+  }
+
+  // count a "run away"; after VANISH_AT runs it pops. Throttled so a single
+  // continuous chase still ticks up over time without firing every frame.
+  let lastEscape = 0;
+  function registerEscape(minGap){
+    const now = performance.now();
+    if (now - lastEscape < minGap) return;
+    lastEscape = now;
+    escapes++;
+    if (escapes >= VANISH_AT){
+      locked = true;
+      setTimeout(vanishReject, 380);
+    } else {
+      showWhisper();
+    }
+  }
+
+  // tiny whisper-like taunt that flits above the button as it runs
+  const WHISPERS = [
+    '수락하면 안 돼?', '어차피 못 눌러', '히힛, 못 잡지롱',
+    '그냥 수락하자…', '거기 아니야~', '포기하는 게 어때?',
+    '안 잡힐걸?', '수락 버튼은 안 도망가', '이쪽… 아니 저쪽'
+  ];
+  let whisperTimer = null;
+  function showWhisper(){
+    const el = document.getElementById('whisper');
+    if (!el) return;
+    el.textContent = WHISPERS[(Math.random() * WHISPERS.length) | 0];
+    const left = parseFloat(reject.style.left) || 0;
+    const top = parseFloat(reject.style.top) || 0;
+    el.style.left = (left + boxW / 2) + 'px';
+    el.style.top = Math.max(14, top - 15) + 'px';
+    el.style.opacity = '1';
+    clearTimeout(whisperTimer);
+    whisperTimer = setTimeout(() => { el.style.opacity = '0'; }, 1000);
+  }
+
+  // desktop: keep slipping away as the cursor approaches
+  window.addEventListener('pointermove', (e) => {
+    if (rejectGone || locked) return;
+    if (e.pointerType === 'touch') return; // touch handled below
+    const r = reject.getBoundingClientRect();
+    const cx = r.left + r.width/2, cy = r.top + r.height/2;
+    if (Math.hypot(e.clientX - cx, e.clientY - cy) < safeR()){
+      fleeFrom(e.clientX, e.clientY);
+      registerEscape(650);
+    }
+  }, { passive:true });
+
+  // any attempt to touch / hover / click / focus it -> slip away first
+  function dodgeOnAttempt(e){
+    if (rejectGone || locked) return;
+    if (e.cancelable) e.preventDefault();
+
+    const r = reject.getBoundingClientRect();
+    const fx = (e.clientX ?? (e.touches && e.touches[0]?.clientX)) ?? (r.left + r.width/2);
+    const fy = (e.clientY ?? (e.touches && e.touches[0]?.clientY)) ?? (r.top + r.height/2);
+    fleeFrom(fx, fy);
+
+    // a real press (tap/click) counts as one run-away; hover/focus just moves
+    const isPress =
+      (supportsPointer && e.type === 'pointerdown') ||
+      (!supportsPointer && (e.type === 'mousedown' || e.type === 'touchstart'));
+    if (isPress) registerEscape(220);
+    return false;
+  }
+  ['pointerdown','pointerenter','touchstart','mousedown','click','focus'].forEach(ev =>
+    reject.addEventListener(ev, dodgeOnAttempt, { passive:false })
+  );
+
+  // 5th attempt: "안돼요!" -> 뿅! burst -> disappear
+  function vanishReject(){
+    rejectGone = true;
+    const r = reject.getBoundingClientRect();
+    const cx = r.left + r.width/2, cy = r.top + r.height/2;
+
+    reject.textContent = '안돼요!!';
+    reject.style.transition = 'transform .16s ease, opacity .25s ease';
+    reject.style.transform = 'scale(1.3)';   // quick puff-up
+
+    setTimeout(() => {
+      popFx(cx, cy);                          // 뿅!
+      reject.style.transform = 'scale(0)';    // shrink to nothing
+      reject.style.opacity = '0';
+    }, 160);
+    setTimeout(() => { reject.style.display = 'none'; }, 460);
+  }
+
+  /* ---------- fireworks + confetti ---------- */
+  let particles = [];
+  let running = false;
+  let looping = false;
+  const COLORS = ['#ff5d8f','#ffd479','#ff9ec7','#ffffff','#ff3d6e','#ffe9a8','#c77dff'];
+
+  function startLoop(){ if (!looping){ looping = true; loop(); } }
+
+  // a single quick "뿅!" burst at a point
+  function popFx(x, y){
+    burst(x, y, reduceMotion ? 16 : 36);
+    startLoop();
+  }
+
+  function burst(x, y, count){
+    for (let i = 0; i < count; i++){
+      const a = Math.random() * Math.PI * 2;
+      const sp = 2 + Math.random() * 6;
+      particles.push({
+        x, y,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp,
+        g: 0.06 + Math.random() * 0.05,
+        life: 1,
+        decay: 0.008 + Math.random() * 0.012,
+        size: 2 + Math.random() * 3,
+        color: COLORS[(Math.random() * COLORS.length) | 0],
+        rect: Math.random() < 0.5,
+        rot: Math.random() * Math.PI,
+        vr: (Math.random() - 0.5) * 0.3
+      });
+    }
+  }
+
+  function loop(){
+    ctx.clearRect(0, 0, W, H);
+    for (let i = particles.length - 1; i >= 0; i--){
+      const p = particles[i];
+      p.vy += p.g;
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vx *= 0.99;
+      p.rot += p.vr;
+      p.life -= p.decay;
+      if (p.life <= 0 || p.y > H + 40){ particles.splice(i, 1); continue; }
+
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.fillStyle = p.color;
+      if (p.rect){
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillRect(-p.size, -p.size*1.6, p.size*2, p.size*3.2);
+        ctx.restore();
+      } else {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
+    if (particles.length > 0 || running){
+      requestAnimationFrame(loop);
+    } else {
+      looping = false;
+      ctx.clearRect(0, 0, W, H);
+    }
+  }
+
+  function celebrate(){
+    running = true;
+    startLoop();
+    const fire = () => {
+      if (!running) return;
+      const x = W * (0.15 + Math.random() * 0.7);
+      const y = H * (0.15 + Math.random() * 0.45);
+      burst(x, y, reduceMotion ? 24 : 60);
+    };
+    // initial double burst
+    fire(); fire();
+    // keep popping for a while
+    const iv = setInterval(fire, reduceMotion ? 700 : 380);
+    setTimeout(() => { clearInterval(iv); running = false; }, 7000);
+  }
+
+  /* ---------- accept ---------- */
+  accept.addEventListener('click', () => {
+    success.classList.add('show');
+    celebrate();
+  });
+})();
+</script>
+</body>
+</html>
